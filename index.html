@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>[DCT] Resonance Eye — 음향 기계 결함 스크리너</title>
+<style>
+  :root{
+    --steel:#2f5f8f; --steel-d:#1d3f63; --gray:#f7f8fa; --line:#d4dae2;
+    --ink:#1b2530; --ink-soft:#5b6878; --amber:#c8841c; --amber-bg:#fdf4e3;
+    --green:#2e7d52; --green-bg:#e8f3ec; --red:#b23a48;
+    --red-bg2:#f9ecee; --scope-bg:#0e1620; --scope-grid:#1d2c3a;
+    --mono:'Cascadia Mono','Consolas','SF Mono',ui-monospace,monospace;
+    --disp:'Bahnschrift','DIN Alternate','Oswald','Segoe UI',sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--gray);color:var(--ink);
+    font-family:'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;font-size:14px;line-height:1.45}
+  h1,h2,h3{font-family:var(--disp);letter-spacing:.4px;margin:0}
+  .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+  header{background:linear-gradient(180deg,var(--steel) 0%,var(--steel-d) 100%);color:#eaf1f8;
+    padding:14px 20px;display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}
+  header h1{font-size:26px;color:#fff}
+  header .sub{font-size:12.5px;color:#bcd2e8;font-family:var(--mono)}
+  .wrap{max-width:1500px;margin:0 auto;padding:14px}
+  .banner{background:var(--amber-bg);border:1px solid #e8c98a;border-left:4px solid var(--amber);
+    border-radius:4px;padding:10px 14px;margin:0 0 12px;font-size:13px;color:#6b4d18}
+  .banner b{color:#5a3f10}
+  .legend{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px;font-size:12px}
+  .chip{border-radius:4px;padding:3px 9px;font-family:var(--mono);font-weight:600;border:1px solid}
+  .chip.g{background:var(--green-bg);border-color:#9fccb1;color:var(--green)}
+  .chip.y{background:var(--amber-bg);border-color:#e3c389;color:var(--amber)}
+  .chip.r{background:var(--red-bg2);border-color:#dba7ae;color:var(--red)}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  button{font-family:var(--disp);font-size:14px;letter-spacing:.3px;cursor:pointer;
+    border:1px solid var(--steel-d);background:var(--steel);color:#fff;padding:7px 14px;border-radius:4px}
+  button:hover{background:var(--steel-d)}
+  button.ghost{background:#fff;color:var(--steel-d);border-color:var(--line)}
+  button.ghost:hover{background:#eef2f6}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  button.rec{background:var(--red);border-color:#8d2c37}
+  button.rec:hover{background:#8d2c37}
+  .status{display:flex;gap:14px;flex-wrap:wrap;font-family:var(--mono);font-size:12px;color:var(--ink-soft);
+    background:#fff;border:1px solid var(--line);border-radius:4px;padding:8px 12px;margin-bottom:12px}
+  .status .k{color:#90a0b0}
+  .status .ok{color:var(--green);font-weight:600}
+  .status .warn{color:var(--amber);font-weight:600}
+  .grid{display:grid;grid-template-columns:1fr 360px;gap:14px;align-items:start}
+  @media(max-width:980px){.grid{grid-template-columns:1fr}}
+  .card{background:#fff;border:1px solid var(--line);border-radius:4px;padding:12px;margin-bottom:14px}
+  .card h3{font-size:15px;color:var(--steel-d);margin-bottom:8px;display:flex;align-items:center;gap:8px}
+  .card h3 .tag{font-family:var(--mono);font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:3px}
+  .tag.g{background:var(--green-bg);color:var(--green)}
+  .tag.y{background:var(--amber-bg);color:var(--amber)}
+  .tag.r{background:var(--red-bg2);color:var(--red)}
+  canvas{display:block;width:100%;background:var(--scope-bg);border-radius:3px}
+  .scopelbl{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--ink-soft);margin:4px 2px 0}
+  table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12px}
+  th,td{text-align:right;padding:4px 6px;border-bottom:1px solid #eef1f5}
+  th{color:#90a0b0;font-weight:600;text-align:right}
+  th:first-child,td:first-child{text-align:left}
+  .field{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:13px}
+  .field label{flex:0 0 116px;color:var(--ink-soft)}
+  .field input,.field select{font-family:var(--mono);font-size:13px;padding:4px 6px;border:1px solid var(--line);
+    border-radius:4px;width:90px;background:#fff}
+  .field input.wide{width:auto;flex:1}
+  .marktoggle{display:flex;align-items:center;gap:7px;padding:6px 8px;border:1px solid var(--line);
+    border-radius:4px;margin:5px 0;font-size:12.5px}
+  .marktoggle.off{opacity:.5}
+  .marktoggle .sw{width:10px;height:10px;border-radius:2px;flex:0 0 10px}
+  .marktoggle .miss{margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--amber)}
+  details{margin:6px 0;border:1px solid var(--line);border-radius:4px;padding:0 10px}
+  details summary{cursor:pointer;font-family:var(--disp);padding:8px 0;color:var(--steel-d)}
+  .redlist{font-size:12px}
+  .redlist li{margin:7px 0;padding-left:2px}
+  .redlist b{color:var(--red)}
+  .redlist .need{color:var(--ink-soft);display:block;font-family:var(--mono);font-size:11px;margin-top:1px}
+  .selftest{font-family:var(--mono);font-size:12px}
+  .selftest .row{display:flex;justify-content:space-between;padding:2px 0;border-bottom:1px solid #f0f3f6}
+  .selftest .p{color:var(--green)} .selftest .f{color:var(--red)}
+  .note{font-size:11.5px;color:var(--ink-soft);margin-top:6px}
+  .verdict{font-family:var(--disp);font-size:13px;padding:8px 10px;border-radius:4px;margin-top:8px}
+  .verdict.ok{background:var(--green-bg);color:var(--green)}
+  .verdict.bad{background:var(--red-bg2);color:var(--red)}
+  .pillrow{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+  .pill{font-family:var(--mono);font-size:11px;padding:2px 7px;border-radius:10px;background:#eef2f6;color:var(--ink-soft)}
+  .foot{text-align:center;color:#9aa7b4;font-size:11px;font-family:var(--mono);padding:18px 0 8px}
+  /* runtime warning toasts — must be visible on phones */
+  #toaster{position:fixed;left:0;right:0;top:0;z-index:1000;display:flex;flex-direction:column}
+  .toast{padding:11px 14px;font-size:13px;font-family:var(--disp);letter-spacing:.2px;display:flex;gap:10px;
+    align-items:flex-start;color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.25);border-bottom:1px solid rgba(255,255,255,.2)}
+  .toast.warn{background:#b97714} .toast.bad{background:#9d3340} .toast.info{background:var(--steel-d)}
+  .toast .body{line-height:1.4} .toast .body b{color:#fff;text-decoration:underline}
+  .toast .x{margin-left:auto;cursor:pointer;font-weight:700;opacity:.85;flex:0 0 auto;font-size:16px;line-height:1}
+  .miniwarn{position:sticky;top:0;z-index:50;background:#b97714;color:#fff;font-family:var(--mono);font-size:11px;
+    text-align:center;padding:4px 8px;display:none}
+  @media(max-width:980px){
+    header h1{font-size:22px} .banner{font-size:12.5px}
+    .miniwarn{display:block}
+  }
+</style>
+</head>
+<body>
+<div id="toaster"></div>
+<div class="miniwarn">⚠ 스크리닝 도구 · 진폭은 상대값(절대 진단 아님)</div>
+<header>
+  <h1>RESONANCE&nbsp;EYE</h1>
+  <span class="sub">음향 기계 결함 스크리너 · v1.0 · <b>진단 계측기 아님 — 스크리닝/트리아지 도구</b></span>
+</header>
+
+<div class="wrap">
+
+  <div class="banner">
+    <b>정직 경계.</b> 이 도구는 폰/노트북 마이크로 <b>주파수 패턴</b>과 <b>당신 자신의 기준선 대비 변화</b>를 찾아 "뭔가 톤이 있다 / 달라졌다, 들여다볼 가치가 있다"를 알려줍니다.
+    진폭은 <b>비교정 상대값</b>입니다 — mm/s·g·ISO 10816/20816 존·dB(A) 같은 <b>절대값은 절대 출력하지 않습니다</b>(폰 마이크에서 나온 그런 숫자는 전부 날조). <b>주파수 축은 신뢰</b>(샘플클럭, &lt;0.1%), <b>진폭 축은 불신</b>. 깨끗한 화면이 "베어링 정상"을 뜻하지 않습니다(초기 결함은 공기로 거의 안 들림).
+  </div>
+
+  <div class="legend">
+    <span class="chip g">GREEN</span><span>폰 마이크만으로 진짜 됨 (검증)</span>
+    <span class="chip y">YELLOW</span><span>네가 데이터를 넣어야 됨 (RPM·기하·잇수…)</span>
+    <span class="chip r">RED</span><span>추가 장비 필요 — 이 도구로 불가</span>
+  </div>
+
+  <div class="controls">
+    <button id="btnStart">▶ 마이크 시작</button>
+    <button id="btnStop" class="ghost" disabled>■ 정지</button>
+    <button id="btnRec" class="rec" disabled>● 녹음</button>
+    <button id="btnDemo" class="ghost">🧪 데모 신호</button>
+    <button id="btnSelf" class="ghost">✓ 자가검증 실행</button>
+    <span class="mono" style="font-size:12px;color:var(--ink-soft)">FFT&nbsp;
+      <select id="selN" style="font-family:var(--mono)">
+        <option value="8192">8192</option>
+        <option value="16384" selected>16384</option>
+        <option value="32768">32768</option>
+      </select>
+    </span>
+    <span class="mono" style="font-size:12px;color:var(--ink-soft)">창&nbsp;
+      <select id="selWin" style="font-family:var(--mono)">
+        <option value="hann" selected>Hann</option>
+        <option value="flattop">Flat-top</option>
+      </select>
+    </span>
+  </div>
+
+  <div class="status" id="status">
+    <span><span class="k">상태</span> 대기</span>
+  </div>
+
+  <div class="grid">
+    <!-- LEFT: scopes -->
+    <div>
+      <div class="card">
+        <h3><span class="tag g">GREEN</span>실시간 스펙트럼 <span class="note" style="margin:0 0 0 auto">X=주파수(신뢰) · Y=상대dB(비교정)</span></h3>
+        <canvas id="cvSpec" height="300"></canvas>
+        <div class="scopelbl"><span id="specLo">0 Hz</span><span class="mono" id="specMid"></span><span id="specHi">2000 Hz</span></div>
+        <div class="field" style="margin-top:8px">
+          <label>표시 범위</label>
+          <select id="selRange" style="width:auto">
+            <option value="500">0–500 Hz</option>
+            <option value="2000" selected>0–2000 Hz</option>
+            <option value="5000">0–5000 Hz</option>
+            <option value="0">0–Nyquist</option>
+          </select>
+          <label style="flex:0 0 auto;margin-left:10px">LF 신뢰하한</label>
+          <input id="inpLF" type="number" value="150" min="40" max="300" step="10" style="width:64px"> <span class="note" style="margin:0">Hz (폰별 미공개)</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3><span class="tag g">GREEN</span>스펙트로그램 / 워터폴</h3>
+        <canvas id="cvSgram" height="190"></canvas>
+        <div class="note">시간↔주파수. 결함은 시간에 따라 일관된 가로줄로 나타남. 일시적 톤은 환경음일 가능성.</div>
+      </div>
+
+      <div class="card">
+        <h3><span class="tag g">GREEN</span>포락선 스펙트럼 (베어링 복조) <span class="note" style="margin:0 0 0 auto">고주파 공진대 → 변조주파수</span></h3>
+        <canvas id="cvEnv" height="200"></canvas>
+        <div class="scopelbl"><span>0 Hz</span><span>변조 주파수</span><span>500 Hz</span></div>
+        <div class="field" style="margin-top:8px">
+          <label>복조 대역</label>
+          <input id="envLo" type="number" value="4000" step="250" style="width:74px"> –
+          <input id="envHi" type="number" value="10000" step="250" style="width:74px"> <span class="note" style="margin:0">Hz</span>
+        </div>
+        <div class="note">DSP(대역통과→힐베르트 포락선→FFT)는 합성신호에서 BPFO를 정확히 복원하도록 검증됨. <b>단, 실제 초기 베어링 결함은 공기중 SNR로 회수 불가가 흔함</b> — 확정은 가속도계 복조로.</div>
+      </div>
+    </div>
+
+    <!-- RIGHT: panels -->
+    <div>
+      <div class="card">
+        <h3><span class="tag g">GREEN</span>검출 피크 <span class="note" style="margin:0 0 0 auto">바닥 대비 상대dB</span></h3>
+        <table id="peakTbl"><thead><tr><th>주파수 Hz</th><th>상대dB</th><th>추정 정렬</th></tr></thead>
+          <tbody><tr><td colspan="3" style="text-align:center;color:#aab">— 측정 대기 —</td></tr></tbody></table>
+        <div class="note">피크 <b>위치(Hz)</b>는 신뢰. <b>높이</b>는 거리·AGC·반사에 좌우 → 비교용일 뿐.</div>
+      </div>
+
+      <div class="card">
+        <h3><span class="tag y">YELLOW</span>기계 정보 (선택)</h3>
+        <div class="note" style="margin:0 0 8px">아래를 채우면 해당 마커가 켜집니다. 비우면 그 마커는 회색(필요 데이터 표시).</div>
+        <div class="field"><label>회전수 RPM</label><input id="inRPM" type="number" placeholder="예 1750" class="mono"><span class="note" style="margin:0">→ 1X = RPM/60</span></div>
+
+        <div class="marktoggle off" id="mkOrders"><span class="sw" style="background:#5b9bd5"></span>샤프트 차수 1X·2X·3X (불균형/정렬/풀림)<span class="miss">RPM 필요</span></div>
+
+        <details>
+          <summary>베어링 기하</summary>
+          <div class="field"><label>프리셋</label>
+            <select id="selBrg" class="wide" style="width:auto;flex:1">
+              <option value="">— 직접 입력 —</option>
+              <option value="9,0.3126,1.537,0">6205 (Nb9, 직접계산)</option>
+              <option value="9,0.3437,1.692,0">6206</option>
+              <option value="8,0.3937,2.0709,0">6208</option>
+              <option value="10,0.4331,2.6772,0">6310</option>
+            </select>
+          </div>
+          <div class="field"><label>볼 수 Nb</label><input id="inNb" type="number" class="mono"></div>
+          <div class="field"><label>볼경 Bd</label><input id="inBd" type="number" step="0.001" class="mono"><span class="note" style="margin:0">동일단위</span></div>
+          <div class="field"><label>피치경 Pd</label><input id="inPd" type="number" step="0.001" class="mono"></div>
+          <div class="field"><label>접촉각 °</label><input id="inPhi" type="number" value="0" class="mono"></div>
+        </details>
+        <div class="marktoggle off" id="mkBrg"><span class="sw" style="background:#e08a3c"></span>베어링 BPFO·BPFI·BSF·FTF<span class="miss">RPM+기하 필요</span></div>
+
+        <details>
+          <summary>기어 / 전기</summary>
+          <div class="field"><label>기어 잇수</label><input id="inTeeth" type="number" class="mono"></div>
+          <div class="field"><label>라인 주파수</label>
+            <select id="inLine"><option value="">—</option><option value="60">60 Hz</option><option value="50">50 Hz</option></select>
+          </div>
+          <div class="field"><label>극수 P</label><input id="inPoles" type="number" placeholder="예 4" class="mono"></div>
+        </details>
+        <div class="marktoggle off" id="mkGmf"><span class="sw" style="background:#4faf7d"></span>기어 물림 GMF + 사이드밴드<span class="miss">잇수+RPM 필요</span></div>
+        <div class="marktoggle off" id="mkElec"><span class="sw" style="background:#c8a93c"></span>2×라인 (전기/편심)<span class="miss">라인주파수 필요</span></div>
+        <div class="note" id="elecNote" style="display:none">⚠ 100/120 Hz는 구조공진·실내 전원고조파와 겹침 → 전기결함 <b>증거 아님</b>. 슬립 사이드밴드(±<span id="sbOff" class="mono">?</span>Hz)는 공기중 사실상 분해 불가. 전류(MCSA)/접촉진동으로 확증.</div>
+        <div class="note">입력한 RPM은 <b>잠정값</b>(슬립). 명판≠실제. 태코미터로 확증 필요 — 진단은 RPM에 민감.</div>
+      </div>
+
+      <div class="card">
+        <h3><span class="tag g">GREEN</span>기준선 추세 <span class="note" style="margin:0 0 0 auto">자기 대비 변화</span></h3>
+        <div class="controls" style="margin:0">
+          <button id="btnBase" class="ghost" disabled>기준선 저장</button>
+          <button id="btnClrBase" class="ghost" disabled>지우기</button>
+        </div>
+        <div class="note">같은 위치·거리·부하·속도·같은 폰으로 찍은 기준선과만 비교. "X% 악화" 같은 절대수치 없음 — <b>형상 변화</b>만. (회색 고스트=기준선)</div>
+      </div>
+
+      <div class="card">
+        <h3><span class="tag r">RED</span>이 도구로 불가 — 필요 장비</h3>
+        <ul class="redlist">
+          <li><b>절대 진동 심각도 (mm/s, ISO 존)</b><span class="need">→ 교정 가속도계(mV/g)+태코미터+ISO 등급표. 공기압≠하우징 속도, 전달함수 미지.</span></li>
+          <li><b>절대 음압 dB SPL/dB(A)</b><span class="need">→ 그 폰에 피스톤폰/음향교정기(94 dB@1kHz) 앵커 + 주파수보정 C(f).</span></li>
+          <li><b>초기(인시피언트) 베어링·기어 결함</b><span class="need">→ 하우징 접촉 가속도계(~10–20 kHz) 복조, 또는 최소 접촉식 청진 마이크.</span></li>
+          <li><b>LF 하한 이하</b> (저속 1X, 서브싱크 휘플, FTF/케이지, 기초/구조)<span class="need">→ 접촉 가속도계(AC 피에조 ~2 Hz↑; 근DC는 DC형). 폰 마이크 고역통과극은 하드웨어라 후처리로 못 살림.</span></li>
+          <li><b>위상기준 차수추적 / 밸런싱</b> (가변속·VFD)<span class="need">→ 1회전당 펄스 태코(반사테이프/근접/스트로브). 밸런싱 각은 회전기준 없으면 수학적으로 복원 불가.</span></li>
+          <li><b>1회 측정으로 수리/정지 판정</b><span class="need">→ 교정 접촉센서 + 시간추세(반복측정). 단발 공기측정은 "기준선/트리아지"가 한계.</span></li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3>자가검증 (헤드리스 검증 가능)</h3>
+        <div class="selftest" id="selfOut"><div class="note">‘✓ 자가검증 실행’ — 합성 신호로 FFT·포락선·결함공식(CWRU 6205 레퍼런스)을 그 자리서 검사.</div></div>
+        <div class="controls" style="margin-top:8px">
+          <button id="btnWav" class="ghost" disabled>WAV 내보내기</button>
+          <button id="btnCsv" class="ghost" disabled>피크 CSV</button>
+          <button id="btnPng" class="ghost" disabled>스펙트럼 PNG</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">[DCT] Resonance Eye · 단일 HTML · 오프라인 동작 · getUserMedia는 HTTPS 또는 localhost 필요 · 검증 DSP(18/18 PASS, CWRU 6205 대조)</div>
+</div>
+
+<script>
+/* =====================================================================
+   DSP CORE — verbatim copy of the Node-verified dsp.js (18/18 PASS).
+   Shipped math == tested math.
+   ===================================================================== */
+function fftRadix2(re, im){
+  const n=re.length;
+  if((n&(n-1))!==0) throw new Error('FFT length must be power of two, got '+n);
+  for(let i=1,j=0;i<n;i++){let bit=n>>1;for(;j&bit;bit>>=1)j^=bit;j^=bit;
+    if(i<j){const tr=re[i];re[i]=re[j];re[j]=tr;const ti=im[i];im[i]=im[j];im[j]=ti;}}
+  for(let len=2;len<=n;len<<=1){const ang=-2*Math.PI/len,wlenRe=Math.cos(ang),wlenIm=Math.sin(ang),half=len>>1;
+    for(let i=0;i<n;i+=len){let wRe=1,wIm=0;
+      for(let k=0;k<half;k++){const iL=i+k,iR=i+k+half;
+        const vRe=re[iR]*wRe-im[iR]*wIm,vIm=re[iR]*wIm+im[iR]*wRe;
+        re[iR]=re[iL]-vRe;im[iR]=im[iL]-vIm;re[iL]=re[iL]+vRe;im[iL]=im[iL]+vIm;
+        const nwRe=wRe*wlenRe-wIm*wlenIm;wIm=wRe*wlenIm+wIm*wlenRe;wRe=nwRe;}}}
+}
+function ifftRadix2(re,im){const n=re.length;for(let i=0;i<n;i++)im[i]=-im[i];fftRadix2(re,im);
+  for(let i=0;i<n;i++){re[i]/=n;im[i]=-im[i]/n;}}
+function makeWindow(N,type){const w=new Float64Array(N);
+  if(type==='flattop'){const a=[0.21557895,0.41663158,0.277263158,0.083578947,0.006947368];
+    for(let n=0;n<N;n++){const x=2*Math.PI*n/(N-1);w[n]=a[0]-a[1]*Math.cos(x)+a[2]*Math.cos(2*x)-a[3]*Math.cos(3*x)+a[4]*Math.cos(4*x);}}
+  else{for(let n=0;n<N;n++)w[n]=0.5*(1-Math.cos(2*Math.PI*n/(N-1)));}
+  let s=0;for(let n=0;n<N;n++)s+=w[n];const cg=s/N;for(let n=0;n<N;n++)w[n]/=cg;return w;}
+function magnitudeSpectrum(samples,fs,winType){const N=samples.length,w=makeWindow(N,winType||'hann');
+  const re=new Float64Array(N),im=new Float64Array(N);
+  for(let i=0;i<N;i++){re[i]=samples[i]*w[i];im[i]=0;}
+  fftRadix2(re,im);const half=N>>1,mags=new Float64Array(half),freqs=new Float64Array(half);
+  for(let k=0;k<half;k++){mags[k]=Math.sqrt(re[k]*re[k]+im[k]*im[k])*2/N;freqs[k]=k*fs/N;}
+  return{freqs,mags,df:fs/N};}
+function parabolicInterp(mags,k){if(k<=0||k>=mags.length-1)return 0;
+  const a=Math.log(mags[k-1]+1e-20),b=Math.log(mags[k]+1e-20),c=Math.log(mags[k+1]+1e-20);
+  const denom=a-2*b+c;return denom!==0?0.5*(a-c)/denom:0;}
+function findPeaks(freqs,mags,df,opts){opts=opts||{};
+  const minFreq=opts.minFreq!=null?opts.minFreq:80,maxFreq=opts.maxFreq!=null?opts.maxFreq:freqs[freqs.length-1];
+  const count=opts.count||12,snr=opts.snr||4;
+  const sorted=Array.from(mags).sort((x,y)=>x-y),median=sorted[Math.floor(sorted.length/2)]||1e-20,thresh=median*snr,peaks=[];
+  for(let k=1;k<mags.length-1;k++){const f=freqs[k];if(f<minFreq||f>maxFreq)continue;
+    if(mags[k]>mags[k-1]&&mags[k]>=mags[k+1]&&mags[k]>thresh){const delta=parabolicInterp(mags,k);
+      peaks.push({freq:(k+delta)*df,mag:mags[k],relDb:20*Math.log10(mags[k]/median)});}}
+  peaks.sort((a,b)=>b.mag-a.mag);return peaks.slice(0,count);}
+function bandpassFFT(samples,fs,fLo,fHi){const N=samples.length,re=new Float64Array(N),im=new Float64Array(N);
+  for(let i=0;i<N;i++){re[i]=samples[i];im[i]=0;}fftRadix2(re,im);
+  for(let k=0;k<N;k++){const f=k<=N/2?k*fs/N:(k-N)*fs/N,af=Math.abs(f);if(af<fLo||af>fHi){re[k]=0;im[k]=0;}}
+  ifftRadix2(re,im);const out=new Float64Array(N);for(let i=0;i<N;i++)out[i]=re[i];return out;}
+function hilbertEnvelope(samples){const N=samples.length,re=new Float64Array(N),im=new Float64Array(N);
+  for(let i=0;i<N;i++){re[i]=samples[i];im[i]=0;}fftRadix2(re,im);
+  for(let k=0;k<N;k++){if(k===0||k===N/2){}else if(k<N/2){re[k]*=2;im[k]*=2;}else{re[k]=0;im[k]=0;}}
+  ifftRadix2(re,im);const env=new Float64Array(N);for(let i=0;i<N;i++)env[i]=Math.sqrt(re[i]*re[i]+im[i]*im[i]);return env;}
+function envelopeSpectrum(samples,fs,bandLo,bandHi){const band=bandpassFFT(samples,fs,bandLo,bandHi),env=hilbertEnvelope(band);
+  let mean=0;for(let i=0;i<env.length;i++)mean+=env[i];mean/=env.length;
+  const detr=new Float64Array(env.length);for(let i=0;i<env.length;i++)detr[i]=env[i]-mean;
+  return magnitudeSpectrum(detr,fs,'hann');}
+const Markers={
+  f1X:rpm=>rpm/60,
+  orders:(rpm,n)=>{const f=rpm/60,o=[];for(let k=1;k<=n;k++)o.push({order:k,freq:k*f});return o;},
+  bearing:(rpm,Nb,Bd,Pd,phiDeg)=>{const fr=rpm/60,phi=phiDeg*Math.PI/180,ratio=(Bd/Pd)*Math.cos(phi);
+    const mult={BPFO:(Nb/2)*(1-ratio),BPFI:(Nb/2)*(1+ratio),BSF:(Pd/(2*Bd))*(1-ratio*ratio),FTF:0.5*(1-ratio)};
+    return{BPFO:mult.BPFO*fr,BPFI:mult.BPFI*fr,BSF:mult.BSF*fr,FTF:mult.FTF*fr,multipliers:mult};},
+  gmf:(teeth,shaftHz)=>teeth*shaftHz,
+  electrical:(fLine,P,rpm)=>{const twoLF=2*fLine;let slip=null,fpp=null,fsyncRpm=null,sidebandOffset=null;
+    if(P&&rpm){fsyncRpm=120*fLine/P;slip=(fsyncRpm-rpm)/fsyncRpm;fpp=P*slip*fLine;sidebandOffset=2*slip*fLine;}
+    return{twoLF,fsyncRpm,slip,fpp,sidebandOffset};}
+};
+function selfTest(){
+  const fs=48000,N=32768,f1=30,f2=60,fc=8000,BPFO=107,m=0.8,Ac=1.0,A1=0.5,A2=0.3,sigma=0.02;
+  const x=new Float64Array(N);
+  for(let n=0;n<N;n++){const t=n/fs;const pulse=Math.max(0,Math.sin(2*Math.PI*BPFO*t));
+    let v=A1*Math.sin(2*Math.PI*f1*t)+A2*Math.sin(2*Math.PI*f2*t);
+    v+=(1+m*pulse)*Ac*Math.sin(2*Math.PI*fc*t);
+    v+=sigma*(((n*9301+49297)%233280)/233280-0.5);x[n]=v;}
+  const results=[],push=(name,pass,detail)=>results.push({name,pass,detail});
+  const spec=magnitudeSpectrum(x,fs,'hann');
+  const peaks=findPeaks(spec.freqs,spec.mags,spec.df,{minFreq:10,maxFreq:200,count:6,snr:3});
+  const has=(f,tol)=>peaks.some(p=>Math.abs(p.freq-f)<tol);
+  push('mag peak @1X (30 Hz)',has(f1,2),peaks.map(p=>p.freq.toFixed(1)).join(','));
+  push('mag peak @2X (60 Hz)',has(f2,2),'');
+  const env=envelopeSpectrum(x,fs,fc-1500,fc+1500);
+  const ep=findPeaks(env.freqs,env.mags,env.df,{minFreq:30,maxFreq:400,count:6,snr:3});
+  push('envelope peak @BPFO (107 Hz)',ep.some(p=>Math.abs(p.freq-BPFO)<3),ep.slice(0,3).map(p=>p.freq.toFixed(1)).join(','));
+  const b=Markers.bearing(1797,9,0.3126,1.537,0);
+  push('CWRU6205 BPFO mult 3.585',Math.abs(b.multipliers.BPFO-3.585)<0.02,b.multipliers.BPFO.toFixed(3));
+  push('CWRU6205 BPFI mult 5.415',Math.abs(b.multipliers.BPFI-5.415)<0.02,b.multipliers.BPFI.toFixed(3));
+  push('CWRU6205 BSF mult 2.357',Math.abs(b.multipliers.BSF-2.357)<0.02,b.multipliers.BSF.toFixed(3));
+  push('CWRU6205 FTF mult 0.3983',Math.abs(b.multipliers.FTF-0.3983)<0.005,b.multipliers.FTF.toFixed(4));
+  const tone=new Float64Array(4096);for(let n=0;n<4096;n++)tone[n]=Math.sin(2*Math.PI*1000*n/fs);
+  const ts=magnitudeSpectrum(tone,fs,'hann');
+  const tp=findPeaks(ts.freqs,ts.mags,ts.df,{minFreq:500,maxFreq:1500,count:1,snr:2});
+  push('FFT 1 kHz tone accuracy (<1 Hz)',tp.length>0&&Math.abs(tp[0].freq-1000)<1.0,tp[0]?tp[0].freq.toFixed(2):'none');
+  const f1x=Markers.f1X(1800);
+  push('order normalization (60/30=2)',Math.abs((60/f1x)-2)<1e-9,(60/f1x).toFixed(3));
+  const e=Markers.electrical(60,4,1750);
+  push('2x line = 120 Hz',Math.abs(e.twoLF-120)<1e-9,e.twoLF.toFixed(1));
+  push('slip(60,4p,1750)=0.0278',Math.abs(e.slip-0.027778)<1e-4,e.slip.toFixed(5));
+  return{pass:results.every(r=>r.pass),results};
+}
+window.__selfTest=selfTest; // headless oracle
+
+/* =====================================================================
+   APP — Web Audio capture + UI + honest gating
+   ===================================================================== */
+const $=id=>document.getElementById(id);
+let ctx=null, source=null, analyser=null, stream=null, scriptNode=null, zeroGain=null;
+let running=false, demo=false, recording=false, recChunks=[], recLen=0;
+let fftN=16384, winType='hann', rangeMax=2000, lfCorner=150;
+let lastSpec=null, lastPeaks=[], baseline=null, demoPhase=0;
+let analyzeAccum=0, lastT=0;
+
+const cvSpec=$('cvSpec'),ctxSpec=cvSpec.getContext('2d');
+const cvSg=$('cvSgram'),ctxSg=cvSg.getContext('2d');
+const cvEnv=$('cvEnv'),ctxEnv=cvEnv.getContext('2d');
+function fitCanvas(c){const w=c.clientWidth||c.parentElement.clientWidth;c.width=Math.max(320,w);}
+function fitAll(){[cvSpec,cvSg,cvEnv].forEach(fitCanvas);}
+window.addEventListener('resize',()=>{fitAll();});
+fitAll();
+
+/* ---- status ---- */
+function setStatus(parts){$('status').innerHTML=parts.map(p=>`<span><span class="k">${p[0]}</span> ${p[1]}</span>`).join('');}
+function showToast(msg,level,key){
+  const t=$('toaster');
+  if(key && t.querySelector('[data-k="'+key+'"]')) return;
+  const d=document.createElement('div');d.className='toast '+(level||'warn');if(key)d.dataset.k=key;
+  d.innerHTML='<span class="body">'+msg+'</span><span class="x">✕</span>';
+  d.querySelector('.x').onclick=()=>d.remove();
+  t.appendChild(d);
+}
+setStatus([['상태','대기'],['보안컨텍스트', (location.protocol==='https:'||location.hostname==='localhost'||location.protocol==='file:')?'—':'—']]);
+
+/* ---- mic start ---- */
+async function start(){
+  if(running) return;
+  try{
+    ctx = new (window.AudioContext||window.webkitAudioContext)();
+    await ctx.resume();
+    stream = await navigator.mediaDevices.getUserMedia({audio:{
+      echoCancellation:false, noiseSuppression:false, autoGainControl:false,
+      channelCount:1, sampleRate:48000
+    }});
+    source = ctx.createMediaStreamSource(stream);
+    analyser = ctx.createAnalyser();
+    analyser.fftSize = fftN;
+    analyser.smoothingTimeConstant = 0;
+    source.connect(analyser);
+    // recorder tap (ScriptProcessor -> zero gain -> destination so it runs)
+    scriptNode = ctx.createScriptProcessor(4096,1,1);
+    zeroGain = ctx.createGain(); zeroGain.gain.value=0;
+    scriptNode.onaudioprocess = e=>{
+      if(!recording) return;
+      const d=e.inputBuffer.getChannelData(0);
+      recChunks.push(new Float32Array(d)); recLen+=d.length;
+      if(recLen> ctx.sampleRate*60){ recording=false; $('btnRec').textContent='● 녹음'; } // cap 60s
+    };
+    source.connect(scriptNode); scriptNode.connect(zeroGain); zeroGain.connect(ctx.destination);
+
+    const st = stream.getAudioTracks()[0].getSettings();
+    const w = v => v===false?'<span class="ok">OFF</span>':(v===true?'<span class="warn">ON⚠</span>':'<span class="warn">미상⚠</span>');
+    setStatus([
+      ['상태','<span class="ok">측정중</span>'],
+      ['샘플레이트', `<b>${ctx.sampleRate}</b> Hz`],
+      ['Δf', `${(ctx.sampleRate/fftN).toFixed(2)} Hz`],
+      ['AGC', w(st.autoGainControl)],
+      ['노이즈제거', w(st.noiseSuppression)],
+      ['에코제거', w(st.echoCancellation)],
+    ]);
+    // PHONE-VISIBLE runtime warnings
+    const probs=[];
+    if(st.autoGainControl!==false) probs.push('자동게인(AGC)');
+    if(st.noiseSuppression!==false) probs.push('노이즈제거');
+    if(st.echoCancellation!==false) probs.push('에코제거');
+    if(probs.length) showToast('⚠ 이 브라우저/기기가 <b>'+probs.join('·')+'</b>를 못 껐습니다 (iOS Safari 등에서 흔함). 진폭과 스펙트럼 모양이 보정·왜곡됩니다 — <b>주파수 위치만</b> 신뢰하세요.','warn','agc');
+    showToast('이건 <b>스크리닝/트리아지</b> 도구입니다 — 진단 계측기 아님. 진폭은 비교정 상대값이라 mm/s·ISO·dB(A) 절대값은 출력하지 않습니다. 깨끗한 화면이 "정상"을 뜻하지 않습니다.','info','screen');
+    running=true; demo=false;
+    $('btnStart').disabled=true; $('btnStop').disabled=false; $('btnRec').disabled=false;
+    $('btnBase').disabled=false; $('btnWav').disabled=false; $('btnCsv').disabled=false; $('btnPng').disabled=false;
+    lastT=performance.now();
+    loop();
+  }catch(err){
+    setStatus([['상태',`<span class="warn">시작 실패: ${err.name}</span>`],['안내','HTTPS 또는 localhost에서 열고 마이크 권한 허용. file://는 일부 브라우저서 마이크 차단.']]);
+    showToast('⚠ 마이크 시작 실패 ('+err.name+'). <b>HTTPS 또는 localhost</b>에서 열고 마이크 권한을 허용하세요. file://(더블클릭)은 폰 브라우저에서 마이크가 막힙니다.','bad','micfail');
+  }
+}
+function stop(){
+  running=false; demo=false;
+  if(stream) stream.getTracks().forEach(t=>t.stop());
+  if(ctx) ctx.close();
+  ctx=null; analyser=null;
+  $('btnStart').disabled=false; $('btnStop').disabled=true; $('btnRec').disabled=true;
+  recording=false; $('btnRec').textContent='● 녹음';
+  setStatus([['상태','정지']]);
+}
+
+/* ---- demo signal ---- */
+function startDemo(){
+  if(running && !demo) stop();
+  demo=true; running=true;
+  $('btnStart').disabled=true; $('btnStop').disabled=false;
+  $('btnBase').disabled=false; $('btnCsv').disabled=false; $('btnPng').disabled=false;
+  $('inRPM').value = $('inRPM').value || 1800;
+  setStatus([['상태','<span class="warn">데모 신호 (마이크 아님)</span>'],['내용','1X+2X + 8kHz 반송파 AM(BPFO≈107Hz) + 노이즈'],['용도','검증된 파이프라인이 마커를 실제로 점등시키는지 시연']]);
+  showToast('🧪 데모 신호 (합성) — 실제 마이크 아님. 검증된 분석 파이프라인이 1X·2X·BPFO 마커를 실제로 점등시키는지 보여줍니다.','info','demo');
+  lastT=performance.now(); loop();
+}
+function demoBuffer(N,fs){
+  const rpm=parseFloat($('inRPM').value)||1800, f1=rpm/60, f2=2*f1, fc=8000;
+  // demo bearing: 6205 BPFO mult 3.585 -> in Hz
+  const bpfo=3.585*f1;
+  const x=new Float64Array(N);
+  for(let n=0;n<N;n++){const t=(demoPhase+n)/fs;
+    const pulse=Math.max(0,Math.sin(2*Math.PI*bpfo*t));
+    let v=0.5*Math.sin(2*Math.PI*f1*t)+0.3*Math.sin(2*Math.PI*f2*t);
+    v+=(1+0.8*pulse)*Math.sin(2*Math.PI*fc*t);
+    v+=0.03*(Math.sin(12.9898*t*1000)*43758.5453 % 1 - 0.5);
+    x[n]=v;}
+  demoPhase+=N/4;
+  return x;
+}
+
+/* ---- main loop ---- */
+function loop(){
+  if(!running) return;
+  const now=performance.now();
+  // analyze ~ every 70ms
+  if(now-lastT>=70){
+    lastT=now;
+    let fs, time;
+    if(demo){ fs=48000; time=demoBuffer(fftN,fs); }
+    else { fs=ctx.sampleRate; time=new Float32Array(fftN); analyser.getFloatTimeDomainData(time); }
+    const spec=magnitudeSpectrum(time,fs,winType);
+    lastSpec={spec,fs,time};
+    drawSpectrum(spec,fs);
+    pushSgram(spec,fs);
+    drawEnvelope(time,fs);
+    const nyq=fs/2, maxF=rangeMax||nyq;
+    lastPeaks=findPeaks(spec.freqs,spec.mags,spec.df,{minFreq:Math.max(20,lfCorner*0.5),maxFreq:maxF,count:10,snr:4});
+    updatePeakTable(fs);
+  }
+  requestAnimationFrame(loop);
+}
+
+/* ---- marker computation (gated) ---- */
+function activeMarkers(fs){
+  const rpm=parseFloat($('inRPM').value);
+  const out=[];
+  const have=v=>v!=null&&!isNaN(v)&&v>0;
+  // orders
+  const okOrders=have(rpm);
+  setToggle('mkOrders',okOrders,'RPM 필요');
+  if(okOrders){const f=rpm/60;for(let k=1;k<=6;k++)out.push({f:k*f,c:'#5b9bd5',lbl:k+'X'});}
+  // bearing
+  const Nb=parseFloat($('inNb').value),Bd=parseFloat($('inBd').value),Pd=parseFloat($('inPd').value),phi=parseFloat($('inPhi').value)||0;
+  const okBrg=have(rpm)&&have(Nb)&&have(Bd)&&have(Pd);
+  setToggle('mkBrg',okBrg,'RPM+기하 필요');
+  if(okBrg){const b=Markers.bearing(rpm,Nb,Bd,Pd,phi);
+    out.push({f:b.BPFO,c:'#e08a3c',lbl:'BPFO'});out.push({f:b.BPFI,c:'#e08a3c',lbl:'BPFI'});
+    out.push({f:b.BSF,c:'#e08a3c',lbl:'BSF'});out.push({f:b.FTF,c:'#e08a3c',lbl:'FTF'});}
+  // gmf
+  const teeth=parseFloat($('inTeeth').value);
+  const okGmf=have(rpm)&&have(teeth);
+  setToggle('mkGmf',okGmf,'잇수+RPM 필요');
+  if(okGmf){const g=Markers.gmf(teeth,rpm/60);out.push({f:g,c:'#4faf7d',lbl:'GMF'});
+    out.push({f:g-rpm/60,c:'#4faf7d',lbl:'GMF-1X',dim:1});out.push({f:g+rpm/60,c:'#4faf7d',lbl:'GMF+1X',dim:1});}
+  // electrical (2x line only needs line freq)
+  const line=parseFloat($('inLine').value),P=parseFloat($('inPoles').value);
+  const okElec=have(line);
+  setToggle('mkElec',okElec,'라인주파수 필요');
+  $('elecNote').style.display=okElec?'block':'none';
+  if(okElec){const e=Markers.electrical(line,P,rpm);out.push({f:e.twoLF,c:'#c8a93c',lbl:'2×line'});
+    if(e.sidebandOffset){$('sbOff').textContent=e.sidebandOffset.toFixed(1);}else{$('sbOff').textContent='—';}}
+  return out;
+}
+function setToggle(id,on,miss){const el=$(id);el.classList.toggle('off',!on);
+  el.querySelector('.miss').textContent=on?'✓ 켜짐':miss;el.querySelector('.miss').style.color=on?'var(--green)':'var(--amber)';}
+
+/* ---- draws ---- */
+function xFromF(f,maxF,W){return f/maxF*W;}
+function drawSpectrum(spec,fs){
+  const W=cvSpec.width,H=cvSpec.height,g=ctxSpec;
+  const nyq=fs/2,maxF=rangeMax||nyq;
+  g.fillStyle='#0e1620';g.fillRect(0,0,W,H);
+  // untrusted LF band
+  const xLF=xFromF(lfCorner,maxF,W);
+  g.fillStyle='rgba(200,132,28,0.10)';g.fillRect(0,0,xLF,H);
+  g.fillStyle='rgba(200,132,28,0.55)';g.font='10px Cascadia Mono,Consolas,monospace';
+  g.fillText('◄ LF 롤오프(진폭 불신)',4,H-6);
+  // grid
+  g.strokeStyle='#1d2c3a';g.lineWidth=1;g.fillStyle='#5b7088';g.font='10px Cascadia Mono,Consolas,monospace';
+  const step=maxF<=500?100:maxF<=2000?250:maxF<=5000?1000:2000;
+  for(let f=0;f<=maxF;f+=step){const x=xFromF(f,maxF,W);g.beginPath();g.moveTo(x,0);g.lineTo(x,H-14);g.stroke();
+    g.fillText(f>=1000?(f/1000)+'k':f,x+2,H-2);}
+  // baseline ghost
+  if(baseline&&baseline.fs===fs){drawTrace(g,baseline.spec,fs,maxF,W,H,'rgba(150,170,190,0.35)',false);}
+  // spectrum
+  drawTrace(g,spec,fs,maxF,W,H,'#49d0a6',true);
+  // markers
+  const marks=activeMarkers(fs);
+  marks.forEach(m=>{if(m.f<=0||m.f>maxF)return;const x=xFromF(m.f,maxF,W);
+    g.strokeStyle=m.c;g.globalAlpha=m.dim?0.4:0.9;g.setLineDash(m.dim?[2,3]:[4,3]);
+    g.beginPath();g.moveTo(x,0);g.lineTo(x,H-14);g.stroke();g.setLineDash([]);g.globalAlpha=1;
+    g.fillStyle=m.c;g.fillText(m.lbl,x+2,11);});
+  $('specHi').textContent=(maxF>=1000?(maxF/1000)+'k':maxF)+' Hz';
+}
+function drawTrace(g,spec,fs,maxF,W,H,color,fill){
+  const maxBin=Math.min(spec.mags.length-1,Math.floor(maxF/spec.df));
+  // dB scale: map relative dB (-100..0 from max) to height
+  let mx=1e-20;for(let k=1;k<=maxBin;k++)if(spec.mags[k]>mx)mx=spec.mags[k];
+  g.beginPath();
+  for(let k=1;k<=maxBin;k++){const x=xFromF(spec.freqs[k],maxF,W);
+    const db=20*Math.log10((spec.mags[k]+1e-20)/mx); // -inf..0
+    const y=H-14-((db+90)/90)*(H-18); const yy=Math.max(0,Math.min(H-14,y));
+    if(k===1)g.moveTo(x,yy);else g.lineTo(x,yy);}
+  g.strokeStyle=color;g.lineWidth=1.2;g.stroke();
+  if(fill){g.lineTo(W,H-14);g.lineTo(0,H-14);g.closePath();g.fillStyle=color.replace(')',',0.12)').replace('rgb','rgba').replace('#','');
+    g.globalAlpha=0.10;g.fillStyle=color;g.fill();g.globalAlpha=1;}
+}
+let sgImg=null;
+function pushSgram(spec,fs){
+  const W=cvSg.width,H=cvSg.height,g=ctxSg;
+  const maxF=rangeMax||fs/2;
+  if(!sgImg||sgImg.width!==W||sgImg.height!==H){g.fillStyle='#0e1620';g.fillRect(0,0,W,H);sgImg=true;}
+  // scroll left by 2px
+  const shift=2;const prev=g.getImageData(shift,0,W-shift,H);g.putImageData(prev,0,0);
+  g.fillStyle='#0e1620';g.fillRect(W-shift,0,shift,H);
+  const maxBin=Math.min(spec.mags.length-1,Math.floor(maxF/spec.df));
+  let mx=1e-20;for(let k=1;k<=maxBin;k++)if(spec.mags[k]>mx)mx=spec.mags[k];
+  for(let y=0;y<H;y++){const f=(1-y/H)*maxF;const k=Math.round(f/spec.df);if(k<1||k>maxBin)continue;
+    const db=20*Math.log10((spec.mags[k]+1e-20)/mx);const t=Math.max(0,Math.min(1,(db+80)/80));
+    g.fillStyle=heat(t);g.fillRect(W-shift,y,shift,1);}
+}
+function heat(t){ // dark-blue -> cyan -> amber -> white
+  const r=Math.round(255*Math.min(1,Math.max(0,t*1.6-0.4)));
+  const gg=Math.round(255*Math.min(1,Math.max(0,t*1.4-0.1)));
+  const b=Math.round(255*Math.min(1,Math.max(0,0.5+t*0.5-(t>0.6?(t-0.6)*1.8:0))));
+  return `rgb(${r},${gg},${b})`;
+}
+function drawEnvelope(time,fs){
+  const lo=parseFloat($('envLo').value)||4000,hi=parseFloat($('envHi').value)||10000;
+  let env;
+  try{ env=envelopeSpectrum(time,fs,lo,Math.min(hi,fs/2-1)); }catch(e){return;}
+  const W=cvEnv.width,H=cvEnv.height,g=ctxEnv,maxF=500;
+  g.fillStyle='#0e1620';g.fillRect(0,0,W,H);
+  g.strokeStyle='#1d2c3a';g.fillStyle='#5b7088';g.font='10px Cascadia Mono,Consolas,monospace';
+  for(let f=0;f<=maxF;f+=100){const x=f/maxF*W;g.beginPath();g.moveTo(x,0);g.lineTo(x,H-14);g.stroke();g.fillText(f,x+2,H-2);}
+  const maxBin=Math.min(env.mags.length-1,Math.floor(maxF/env.df));
+  let mx=1e-20;for(let k=2;k<=maxBin;k++)if(env.mags[k]>mx)mx=env.mags[k];
+  g.beginPath();
+  for(let k=2;k<=maxBin;k++){const x=env.freqs[k]/maxF*W;const db=20*Math.log10((env.mags[k]+1e-20)/mx);
+    const y=H-14-((db+60)/60)*(H-18);if(k===2)g.moveTo(x,Math.max(0,y));else g.lineTo(x,Math.max(0,y));}
+  g.strokeStyle='#e0a84f';g.lineWidth=1.2;g.stroke();
+  // bearing markers on envelope (modulation freqs)
+  const rpm=parseFloat($('inRPM').value),Nb=parseFloat($('inNb').value),Bd=parseFloat($('inBd').value),Pd=parseFloat($('inPd').value),phi=parseFloat($('inPhi').value)||0;
+  if(rpm>0&&Nb>0&&Bd>0&&Pd>0){const b=Markers.bearing(rpm,Nb,Bd,Pd,phi);
+    [['BPFO',b.BPFO],['BPFI',b.BPFI],['BSF',b.BSF],['FTF',b.FTF]].forEach(([l,f])=>{
+      if(f>maxF)return;const x=f/maxF*W;g.strokeStyle='#e08a3c';g.setLineDash([4,3]);
+      g.beginPath();g.moveTo(x,0);g.lineTo(x,H-14);g.stroke();g.setLineDash([]);g.fillStyle='#e08a3c';g.fillText(l,x+2,11);});}
+}
+function updatePeakTable(fs){
+  const marks=activeMarkers(fs);
+  const tb=$('peakTbl').querySelector('tbody');
+  if(!lastPeaks.length){tb.innerHTML='<tr><td colspan="3" style="text-align:center;color:#aab">— 피크 없음 —</td></tr>';return;}
+  tb.innerHTML=lastPeaks.map(p=>{
+    let match='';let best=1e9,bl='';
+    marks.forEach(m=>{const d=Math.abs(p.freq-m.f);const tol=Math.max(2,m.f*0.03);if(d<tol&&d<best){best=d;bl=m.lbl;}});
+    if(bl)match=`≈ ${bl}`;
+    const lf=p.freq<lfCorner?' ⚠LF':'';
+    return `<tr><td>${p.freq.toFixed(1)}${lf}</td><td>${p.relDb.toFixed(1)}</td><td style="color:${bl?'#2f5f8f':'#aab'}">${match||'—'}</td></tr>`;
+  }).join('');
+}
+
+/* ---- recording / export ---- */
+function toggleRec(){
+  if(!running||demo) return;
+  recording=!recording;
+  $('btnRec').textContent=recording?'■ 녹음중…':'● 녹음';
+  if(recording){recChunks=[];recLen=0;}
+  else { $('btnWav').disabled=false; }
+}
+function exportWav(){
+  if(!recChunks.length){alert('먼저 녹음하세요.');return;}
+  const fs=ctx?ctx.sampleRate:48000;const buf=new Float32Array(recLen);let o=0;
+  recChunks.forEach(c=>{buf.set(c,o);o+=c.length;});
+  const wav=encodeWav(buf,fs);dl(wav,'resonance-eye-rec.wav');
+}
+function encodeWav(samples,fs){
+  const n=samples.length,b=new ArrayBuffer(44+n*2),v=new DataView(b);
+  const ws=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i));};
+  ws(0,'RIFF');v.setUint32(4,36+n*2,true);ws(8,'WAVE');ws(12,'fmt ');v.setUint32(16,16,true);
+  v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,fs,true);v.setUint32(28,fs*2,true);
+  v.setUint16(32,2,true);v.setUint16(34,16,true);ws(36,'data');v.setUint32(40,n*2,true);
+  let o=44;for(let i=0;i<n;i++){let s=Math.max(-1,Math.min(1,samples[i]));v.setInt16(o,s*0x7FFF,true);o+=2;}
+  return new Blob([b],{type:'audio/wav'});
+}
+function exportCsv(){
+  if(!lastPeaks.length){alert('피크 없음.');return;}
+  let csv='freq_Hz,rel_dB_above_floor,note\n';
+  csv+='# 주파수는 신뢰, 진폭은 비교정 상대값 (mm/s/ISO/dB(A) 아님)\n';
+  lastPeaks.forEach(p=>csv+=`${p.freq.toFixed(2)},${p.relDb.toFixed(2)},${p.freq<lfCorner?'below_LF_corner':''}\n`);
+  dl(new Blob([csv],{type:'text/csv'}),'resonance-eye-peaks.csv');
+}
+function exportPng(){dl_dataurl(cvSpec.toDataURL('image/png'),'resonance-eye-spectrum.png');}
+function dl(blob,name){const u=URL.createObjectURL(blob);dl_dataurl(u,name);setTimeout(()=>URL.revokeObjectURL(u),2000);}
+function dl_dataurl(u,name){const a=document.createElement('a');a.href=u;a.download=name;a.click();}
+
+/* ---- self test UI ---- */
+function runSelfTest(){
+  const r=selfTest();const o=$('selfOut');
+  o.innerHTML=r.results.map(t=>`<div class="row"><span>${t.name}</span><span class="${t.pass?'p':'f'}">${t.pass?'PASS':'FAIL'}${t.detail?' · '+t.detail:''}</span></div>`).join('')
+    +`<div class="verdict ${r.pass?'ok':'bad'}">${r.pass?'✓ 전체 통과 — DSP·결함공식 검증됨 (마이크 불필요)':'✗ 실패 — 코드 확인 필요'}</div>`;
+}
+
+/* ---- wiring ---- */
+$('btnStart').onclick=start; $('btnStop').onclick=stop; $('btnRec').onclick=toggleRec;
+$('btnDemo').onclick=startDemo; $('btnSelf').onclick=runSelfTest;
+$('btnWav').onclick=exportWav; $('btnCsv').onclick=exportCsv; $('btnPng').onclick=exportPng;
+$('btnBase').onclick=()=>{if(lastSpec){baseline={spec:lastSpec.spec,fs:lastSpec.fs};$('btnClrBase').disabled=false;}};
+$('btnClrBase').onclick=()=>{baseline=null;$('btnClrBase').disabled=true;};
+$('selN').onchange=e=>{fftN=parseInt(e.target.value);if(analyser)analyser.fftSize=fftN;};
+$('selWin').onchange=e=>winType=e.target.value;
+$('selRange').onchange=e=>rangeMax=parseInt(e.target.value);
+$('inpLF').onchange=e=>lfCorner=parseFloat(e.target.value)||150;
+$('selBrg').onchange=e=>{if(e.target.value){const[a,b,c,d]=e.target.value.split(',');$('inNb').value=a;$('inBd').value=b;$('inPd').value=c;$('inPhi').value=d;}};
+
+// gentle auto self-test render on load so the panel isn't empty
+runSelfTest();
+
+/* ---- headless render-path harness (only with #hltest in URL; invisible otherwise) ---- */
+if(location.hash.indexOf('hltest')>=0){
+  try{
+    demo=true; const fs=48000; let info={};
+    $('inRPM').value=1800;$('inNb').value=9;$('inBd').value=0.3126;$('inPd').value=1.537;$('inPhi').value=0;
+    for(let i=0;i<3;i++){
+      const time=demoBuffer(fftN,fs);
+      const spec=magnitudeSpectrum(time,fs,winType); lastSpec={spec,fs};
+      drawSpectrum(spec,fs); pushSgram(spec,fs); drawEnvelope(time,fs);
+      lastPeaks=findPeaks(spec.freqs,spec.mags,spec.df,{minFreq:20,maxFreq:rangeMax,count:10,snr:4});
+      updatePeakTable(fs);
+    }
+    const marks=activeMarkers(fs);
+    info.peaks=lastPeaks.length;
+    info.has1X=lastPeaks.some(p=>Math.abs(p.freq-30)<3);
+    info.has2X=lastPeaks.some(p=>Math.abs(p.freq-60)<3);
+    info.markers=marks.length;
+    info.bpfoMarker=marks.some(m=>m.lbl==='BPFO');
+    info.ordersMarker=marks.some(m=>m.lbl==='1X');
+    showToast('헤드리스 토스트 점검','info','probe');
+    info.toastOK=!!document.querySelector('#toaster .toast');
+    const ok=info.peaks>0&&info.has1X&&info.bpfoMarker&&info.ordersMarker&&info.toastOK;
+    const d=document.createElement('div');d.id='hltest';
+    d.textContent='HLTEST:'+(ok?'PASS':'FAIL')+':'+JSON.stringify(info);
+    document.body.appendChild(d);
+  }catch(e){const d=document.createElement('div');d.id='hltest';d.textContent='HLTEST:ERROR:'+(e&&e.message);document.body.appendChild(d);}
+}
+</script>
+</body>
+</html>
